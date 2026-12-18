@@ -17,3 +17,9 @@ services:
         value: https://kandid-nine.vercel.app,https://kandid-ezeckiel004s-projects.vercel.app,http://localhost:3000
       - key: NODE_ENV
         value: production
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_FROM_EMAIL
+        sync: false
+      - key: BREVO_FROM_NAME
+        value: Kandid

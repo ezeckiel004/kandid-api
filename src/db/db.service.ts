@@ -48,6 +48,16 @@ create table if not exists applications (
 );
 
 create index if not exists applications_user_id_idx on applications(user_id);
+
+create table if not exists email_verifications (
+  email text primary key,
+  name text not null,
+  password_hash text not null,
+  code_hash text not null,
+  attempts integer not null default 0,
+  expires_at timestamptz not null,
+  last_sent_at timestamptz not null default now()
+);
 `;
 
 @Injectable()
