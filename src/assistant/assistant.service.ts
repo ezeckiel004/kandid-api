@@ -32,10 +32,9 @@ interface GeminiResponse {
 }
 
 const DEFAULT_MODELS = [
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-3.5-flash",
-  "gemini-3.8-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-flash-lite-latest",
+  "gemini-3.1-flash-lite",
 ];
 
 const STATUS_LABELS: Record<string, string> = {
@@ -198,15 +197,14 @@ export class AssistantService {
             contents,
             generationConfig: { temperature: 0.5, maxOutputTokens: 1600 },
           }),
-          signal: AbortSignal.timeout(35000),
+          signal: AbortSignal.timeout(20000),
         });
       } catch (error) {
+        lastError = `délai dépassé (${model})`;
         this.logger.error(
           `Gemini injoignable (${model}) : ${error instanceof Error ? error.message : String(error)}`,
         );
-        throw new ServiceUnavailableException(
-          "L'assistant IA ne répond pas pour le moment. Réessayez dans un instant.",
-        );
+        continue;
       }
 
       if (response.status === 404) {
@@ -250,7 +248,7 @@ export class AssistantService {
 
     this.logger.error(`Aucun modèle Gemini disponible : ${lastError}`);
     throw new ServiceUnavailableException(
-      "L'assistant IA est indisponible pour le moment. Réessayez dans un instant.",
+      "L'assistant IA ne répond pas pour le moment. Réessayez dans un instant.",
     );
   }
 }

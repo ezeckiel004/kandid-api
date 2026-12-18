@@ -26,7 +26,7 @@ API REST NestJS pour Kandid : comptes utilisateurs (JWT), candidatures, profil e
 - `BREVO_FROM_EMAIL` : adresse d'expéditeur vérifiée dans Brevo.
 - `BREVO_FROM_NAME` : nom affiché de l'expéditeur (par défaut `Kandid`).
 - `GEMINI_API_KEY` : clé API Google AI Studio pour l'assistant IA.
-- `GEMINI_MODEL` : modèle Gemini à utiliser (par défaut `gemini-2.5-flash`).
+- `GEMINI_MODEL` : modèle Gemini à utiliser (par défaut `gemini-3.5-flash-lite` ; modèles de secours : `gemini-flash-lite-latest`, `gemini-3.1-flash-lite`).
 
 Les tables sont créées automatiquement au démarrage (`users`, `user_profiles`, `user_preferences`, `applications`, `email_verifications`, `password_resets`). Les codes de vérification sont stockés hachés.
 
