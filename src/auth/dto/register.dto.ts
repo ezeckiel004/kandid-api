@@ -1,17 +1,11 @@
-import { IsEmail, IsString, MaxLength, MinLength } from "class-validator";
+import { IsEmail, IsString, Matches, MaxLength } from "class-validator";
 
 export class RegisterDto {
-  @IsString()
-  @MinLength(2)
-  @MaxLength(120)
-  name: string;
-
   @IsEmail()
   @MaxLength(200)
   email: string;
 
   @IsString()
-  @MinLength(6)
-  @MaxLength(200)
-  password: string;
+  @Matches(/^\d{6}$/, { message: "Le code doit contenir 6 chiffres." })
+  code: string;
 }
