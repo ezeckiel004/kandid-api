@@ -23,3 +23,7 @@ services:
         sync: false
       - key: BREVO_FROM_NAME
         value: Kandid
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash

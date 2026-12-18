@@ -14,6 +14,7 @@ API REST NestJS pour Kandid : comptes utilisateurs (JWT), candidatures, profil e
 - `GET /api/applications`, `POST /api/applications`, `PATCH /api/applications/:id`, `DELETE /api/applications/:id` (jeton Bearer requis).
 - `GET /api/profile`, `PUT /api/profile`.
 - `GET /api/preferences`, `PUT /api/preferences`.
+- `POST /api/assistant/chat` (jeton Bearer requis) : `{ message, history? }` → `{ reply }`. L'assistant IA (Gemini) reçoit le profil et les candidatures de l'utilisateur comme contexte.
 
 ## Variables d'environnement
 
@@ -24,6 +25,8 @@ API REST NestJS pour Kandid : comptes utilisateurs (JWT), candidatures, profil e
 - `BREVO_API_KEY` : clé API Brevo pour envoyer les codes de vérification.
 - `BREVO_FROM_EMAIL` : adresse d'expéditeur vérifiée dans Brevo.
 - `BREVO_FROM_NAME` : nom affiché de l'expéditeur (par défaut `Kandid`).
+- `GEMINI_API_KEY` : clé API Google AI Studio pour l'assistant IA.
+- `GEMINI_MODEL` : modèle Gemini à utiliser (par défaut `gemini-2.5-flash`).
 
 Les tables sont créées automatiquement au démarrage (`users`, `user_profiles`, `user_preferences`, `applications`, `email_verifications`, `password_resets`). Les codes de vérification sont stockés hachés.
 
