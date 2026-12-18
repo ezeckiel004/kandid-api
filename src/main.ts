@@ -1,10 +1,19 @@
 import "reflect-metadata";
 import { ValidationPipe } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { json, urlencoded } from "express";
 import { AppModule } from "./app.module";
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bodyParser: false,
+  });
+
+  // Les images du chat arrivent en base64 : la limite par défaut (100 Ko) est trop basse.
+  app.use(json({ limit: "10mb" }));
+  app.use(urlencoded({ extended: true, limit: "10mb" }));
+
   app.setGlobalPrefix("api");
 
   const origins = (process.env.FRONTEND_URL ?? "https://kandid-nine.vercel.app,http://localhost:3000")
