@@ -24,4 +24,34 @@ export class UpdateProfileDto {
   @IsString()
   @MaxLength(280)
   headline?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  phone?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  skills?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(6000)
+  experience?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(3000)
+  education?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  languages?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(12000)
+  cvSummary?: string;
 }

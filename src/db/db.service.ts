@@ -20,8 +20,21 @@ create table if not exists user_profiles (
   city text not null default '',
   target_role text not null default '',
   headline text not null default '',
+  phone text not null default '',
+  skills text not null default '',
+  experience text not null default '',
+  education text not null default '',
+  languages text not null default '',
+  cv_summary text not null default '',
   updated_at timestamptz not null default now()
 );
+
+alter table user_profiles add column if not exists phone text not null default '';
+alter table user_profiles add column if not exists skills text not null default '';
+alter table user_profiles add column if not exists experience text not null default '';
+alter table user_profiles add column if not exists education text not null default '';
+alter table user_profiles add column if not exists languages text not null default '';
+alter table user_profiles add column if not exists cv_summary text not null default '';
 
 create table if not exists user_preferences (
   user_id uuid primary key references users(id) on delete cascade,

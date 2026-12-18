@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Put, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, HttpCode, Post, Put, UseGuards } from "@nestjs/common";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 import type { RequestUser } from "../auth/jwt.strategy";
+import { ExtractCvDto } from "./dto/extract-cv.dto";
 import { UpdatePreferencesDto } from "./dto/update-preferences.dto";
 import { UpdateProfileDto } from "./dto/update-profile.dto";
 import { ProfileService } from "./profile.service";
@@ -19,6 +20,12 @@ export class ProfileController {
   @Put("profile")
   async updateProfile(@CurrentUser() user: RequestUser, @Body() dto: UpdateProfileDto) {
     return { profile: await this.profile.updateProfile(user.userId, dto) };
+  }
+
+  @Post("profile/cv")
+  @HttpCode(200)
+  async importCv(@CurrentUser() user: RequestUser, @Body() dto: ExtractCvDto) {
+    return this.profile.importCv(user.userId, dto);
   }
 
   @Get("preferences")
