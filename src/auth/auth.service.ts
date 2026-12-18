@@ -14,6 +14,8 @@ import { MailService } from "../mail/mail.service";
 import type { LoginDto } from "./dto/login.dto";
 import type { RegisterDto } from "./dto/register.dto";
 import type { RequestCodeDto } from "./dto/request-code.dto";
+import type { RequestResetCodeDto } from "./dto/request-reset-code.dto";
+import type { ResetPasswordDto } from "./dto/reset-password.dto";
 
 const CODE_TTL_MINUTES = 10;
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -50,6 +52,12 @@ interface PendingRow {
   retry_after: number;
 }
 
+interface ResetRow {
+  code_hash: string;
+  attempts: number;
+  expired: boolean;
+}
+
 @Injectable()
 export class AuthService {
   constructor(
@@ -63,9 +71,9 @@ export class AuthService {
     return this.jwt.sign({ sub: user.id, email: user.email });
   }
 
-  private hashCode(email: string, code: string): string {
+  private hashCode(email: string, code: string, purpose: "register" | "reset" = "register"): string {
     const secret = this.config.get<string>("JWT_SECRET") ?? "kandid-dev-secret";
-    return createHash("sha256").update(`${secret}:${email}:${code}`).digest("hex");
+    return createHash("sha256").update(`${secret}:${purpose}:${email}:${code}`).digest("hex");
   }
 
   async requestRegisterCode(dto: RequestCodeDto) {
@@ -192,6 +200,114 @@ export class AuthService {
       token: this.sign(user),
       user: { id: user.id, name: user.name, email: user.email },
     };
+  }
+
+  async requestPasswordResetCode(dto: RequestResetCodeDto) {
+    const email = dto.email.trim().toLowerCase();
+    const generic = {
+      sent: true,
+      expiresInMinutes: CODE_TTL_MINUTES,
+      resendAfterSeconds: RESEND_COOLDOWN_SECONDS,
+    };
+
+    const users = await this.db.query<{ id: string; name: string }>(
+      "select id, name from users where email = $1",
+      [email],
+    );
+    const user = users.rows[0];
+    if (!user) {
+      return generic;
+    }
+
+    const pending = await this.db.query<{ retry_after: number }>(
+      `select greatest(0, ceil(extract(epoch from (last_sent_at + interval '${RESEND_COOLDOWN_SECONDS} seconds' - now()))))::int as retry_after
+       from password_resets where email = $1`,
+      [email],
+    );
+    const waitSeconds = pending.rows[0]?.retry_after ?? 0;
+    if (waitSeconds > 0) {
+      throw new HttpException(
+        `Un code vient d'être envoyé. Réessayez dans ${waitSeconds} secondes.`,
+        429,
+      );
+    }
+
+    const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+    const codeHash = this.hashCode(email, code, "reset");
+
+    await this.db.query(
+      `insert into password_resets (email, code_hash, attempts, expires_at, last_sent_at)
+       values ($1, $2, 0, now() + interval '${CODE_TTL_MINUTES} minutes', now())
+       on conflict (email) do update set
+         code_hash = excluded.code_hash,
+         attempts = 0,
+         expires_at = excluded.expires_at,
+         last_sent_at = now()`,
+      [email, codeHash],
+    );
+
+    await this.db
+      .query("delete from password_resets where expires_at < now() - interval '1 day'")
+      .catch(() => undefined);
+
+    try {
+      await this.mail.sendPasswordResetCode(email, user.name, code, CODE_TTL_MINUTES);
+    } catch (error) {
+      await this.db
+        .query("delete from password_resets where email = $1 and code_hash = $2", [email, codeHash])
+        .catch(() => undefined);
+      throw error;
+    }
+
+    return generic;
+  }
+
+  async resetPassword(dto: ResetPasswordDto) {
+    const email = dto.email.trim().toLowerCase();
+    const code = dto.code.trim();
+
+    const pendingResult = await this.db.query<ResetRow>(
+      `select code_hash, attempts, (expires_at <= now()) as expired
+       from password_resets where email = $1`,
+      [email],
+    );
+    const pending = pendingResult.rows[0];
+    if (!pending) {
+      throw new BadRequestException("Aucun code en attente pour cet email. Demandez un nouveau code.");
+    }
+    if (pending.expired) {
+      await this.db.query("delete from password_resets where email = $1", [email]);
+      throw new BadRequestException("Ce code a expiré. Demandez un nouveau code.");
+    }
+    if (pending.attempts >= MAX_ATTEMPTS) {
+      await this.db.query("delete from password_resets where email = $1", [email]);
+      throw new BadRequestException("Trop de tentatives. Demandez un nouveau code.");
+    }
+
+    if (this.hashCode(email, code, "reset") !== pending.code_hash) {
+      await this.db.query("update password_resets set attempts = attempts + 1 where email = $1", [
+        email,
+      ]);
+      const remaining = MAX_ATTEMPTS - pending.attempts - 1;
+      throw new BadRequestException(
+        remaining > 0
+          ? `Code incorrect. Il vous reste ${remaining} tentative${remaining > 1 ? "s" : ""}.`
+          : "Code incorrect. Demandez un nouveau code.",
+      );
+    }
+
+    const passwordHash = await bcrypt.hash(dto.password, 10);
+    const updated = await this.db.query(
+      "update users set password_hash = $2 where email = $1",
+      [email, passwordHash],
+    );
+    await this.db.query("delete from password_resets where email = $1", [email]);
+
+    if (!updated.rowCount) {
+      throw new BadRequestException("Aucun compte n'est associé à cet email.");
+    }
+
+    return { reset: true };
   }
 
   async login(dto: LoginDto) {
