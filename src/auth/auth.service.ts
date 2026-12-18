@@ -1,9 +1,23 @@
-import { ConflictException, Injectable, UnauthorizedException } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  Injectable,
+  UnauthorizedException,
+} from "@nestjs/common";
+import { ConfigService } from "@nestjs/config";
 import { JwtService } from "@nestjs/jwt";
 import * as bcrypt from "bcryptjs";
+import { createHash, randomInt } from "crypto";
 import { DbService } from "../db/db.service";
+import { MailService } from "../mail/mail.service";
 import type { LoginDto } from "./dto/login.dto";
 import type { RegisterDto } from "./dto/register.dto";
+import type { RequestCodeDto } from "./dto/request-code.dto";
+
+const CODE_TTL_MINUTES = 10;
+const RESEND_COOLDOWN_SECONDS = 60;
+const MAX_ATTEMPTS = 5;
 
 interface UserRow {
   id: string;
@@ -26,18 +40,35 @@ interface PreferencesRow {
   weekly_digest: boolean;
 }
 
+interface PendingRow {
+  email: string;
+  name: string;
+  password_hash: string;
+  code_hash: string;
+  attempts: number;
+  expired: boolean;
+  retry_after: number;
+}
+
 @Injectable()
 export class AuthService {
   constructor(
     private readonly db: DbService,
     private readonly jwt: JwtService,
+    private readonly mail: MailService,
+    private readonly config: ConfigService,
   ) {}
 
   private sign(user: { id: string; email: string }): string {
     return this.jwt.sign({ sub: user.id, email: user.email });
   }
 
-  async register(dto: RegisterDto) {
+  private hashCode(email: string, code: string): string {
+    const secret = this.config.get<string>("JWT_SECRET") ?? "kandid-dev-secret";
+    return createHash("sha256").update(`${secret}:${email}:${code}`).digest("hex");
+  }
+
+  async requestRegisterCode(dto: RequestCodeDto) {
     const email = dto.email.trim().toLowerCase();
     const name = dto.name.trim();
 
@@ -46,16 +77,114 @@ export class AuthService {
       throw new ConflictException("Un compte existe déjà avec cet email.");
     }
 
-    const hash = await bcrypt.hash(dto.password, 10);
-    const created = await this.db.query<UserRow>(
-      "insert into users (email, password_hash, name) values ($1, $2, $3) returning id, email, name",
-      [email, hash, name],
+    const pending = await this.db.query<{ retry_after: number }>(
+      `select greatest(0, ceil(extract(epoch from (last_sent_at + interval '${RESEND_COOLDOWN_SECONDS} seconds' - now()))))::int as retry_after
+       from email_verifications where email = $1`,
+      [email],
     );
-    const user = created.rows[0];
+    const waitSeconds = pending.rows[0]?.retry_after ?? 0;
+    if (waitSeconds > 0) {
+      throw new HttpException(
+        `Un code vient d'être envoyé. Réessayez dans ${waitSeconds} secondes.`,
+        429,
+      );
+    }
+
+    const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+    const codeHash = this.hashCode(email, code);
+    const passwordHash = await bcrypt.hash(dto.password, 10);
+
+    await this.db.query(
+      `insert into email_verifications (email, name, password_hash, code_hash, attempts, expires_at, last_sent_at)
+       values ($1, $2, $3, $4, 0, now() + interval '${CODE_TTL_MINUTES} minutes', now())
+       on conflict (email) do update set
+         name = excluded.name,
+         password_hash = excluded.password_hash,
+         code_hash = excluded.code_hash,
+         attempts = 0,
+         expires_at = excluded.expires_at,
+         last_sent_at = now()`,
+      [email, name, passwordHash, codeHash],
+    );
+
+    await this.db
+      .query("delete from email_verifications where expires_at < now() - interval '1 day'")
+      .catch(() => undefined);
+
+    try {
+      await this.mail.sendVerificationCode(email, name, code, CODE_TTL_MINUTES);
+    } catch (error) {
+      await this.db
+        .query("delete from email_verifications where email = $1 and code_hash = $2", [email, codeHash])
+        .catch(() => undefined);
+      throw error;
+    }
+
+    return {
+      sent: true,
+      expiresInMinutes: CODE_TTL_MINUTES,
+      resendAfterSeconds: RESEND_COOLDOWN_SECONDS,
+    };
+  }
+
+  async register(dto: RegisterDto) {
+    const email = dto.email.trim().toLowerCase();
+    const code = dto.code.trim();
+
+    const pendingResult = await this.db.query<PendingRow>(
+      `select email, name, password_hash, code_hash, attempts,
+              (expires_at <= now()) as expired,
+              greatest(0, ceil(extract(epoch from (last_sent_at + interval '${RESEND_COOLDOWN_SECONDS} seconds' - now()))))::int as retry_after
+       from email_verifications where email = $1`,
+      [email],
+    );
+    const pending = pendingResult.rows[0];
+    if (!pending) {
+      throw new BadRequestException("Aucun code en attente pour cet email. Demandez un nouveau code.");
+    }
+    if (pending.expired) {
+      await this.db.query("delete from email_verifications where email = $1", [email]);
+      throw new BadRequestException("Ce code a expiré. Demandez un nouveau code.");
+    }
+    if (pending.attempts >= MAX_ATTEMPTS) {
+      await this.db.query("delete from email_verifications where email = $1", [email]);
+      throw new BadRequestException("Trop de tentatives. Demandez un nouveau code.");
+    }
+
+    if (this.hashCode(email, code) !== pending.code_hash) {
+      await this.db.query(
+        "update email_verifications set attempts = attempts + 1 where email = $1",
+        [email],
+      );
+      const remaining = MAX_ATTEMPTS - pending.attempts - 1;
+      throw new BadRequestException(
+        remaining > 0
+          ? `Code incorrect. Il vous reste ${remaining} tentative${remaining > 1 ? "s" : ""}.`
+          : "Code incorrect. Demandez un nouveau code.",
+      );
+    }
+
+    let user: UserRow;
+    try {
+      const created = await this.db.query<UserRow>(
+        "insert into users (email, password_hash, name) values ($1, $2, $3) returning id, email, name",
+        [email, pending.password_hash, pending.name],
+      );
+      user = created.rows[0];
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code === "23505") {
+        await this.db.query("delete from email_verifications where email = $1", [email]);
+        throw new ConflictException("Un compte existe déjà avec cet email.");
+      }
+      throw error;
+    }
+
+    await this.db.query("delete from email_verifications where email = $1", [email]);
 
     await this.db.query(
       "insert into user_profiles (user_id, name, email) values ($1, $2, $3)",
-      [user.id, name, email],
+      [user.id, user.name, email],
     );
     await this.db.query("insert into user_preferences (user_id) values ($1)", [user.id]);
 
