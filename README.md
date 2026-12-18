@@ -1,2 +1,39 @@
-# kandid-api
-API NestJS pour Kandid : authentification JWT, candidatures, profil et préférences (PostgreSQL / Neon).
+# Kandid API
+
+API REST NestJS pour Kandid : comptes utilisateurs (JWT), candidatures, profil et préférences, stockés dans PostgreSQL (Neon).
+
+## Endpoints
+
+- `GET /api/health` : état du service et de la base.
+- `POST /api/auth/register` : `{ name, email, password }` → `{ token, user }`.
+- `POST /api/auth/login` : `{ email, password }` → `{ token, user }`.
+- `GET /api/auth/me` : utilisateur, profil et préférences.
+- `GET /api/applications`, `POST /api/applications`, `PATCH /api/applications/:id`, `DELETE /api/applications/:id` (jeton Bearer requis).
+- `GET /api/profile`, `PUT /api/profile`.
+- `GET /api/preferences`, `PUT /api/preferences`.
+
+## Variables d'environnement
+
+- `DATABASE_URL` : chaîne de connexion PostgreSQL (Neon), par exemple `postgresql://user:password@host/dbname?sslmode=require`.
+- `JWT_SECRET` : secret long et aléatoire pour signer les jetons.
+- `FRONTEND_URL` : origines autorisées par CORS, séparées par des virgules.
+- `PORT` : port d'écoute (Render fournit `PORT`).
+
+Les tables sont créées automatiquement au démarrage (`users`, `user_profiles`, `user_preferences`, `applications`).
+
+## Développement local
+
+```bash
+npm install
+cp .env.example .env
+npm run start:dev
+```
+
+## Déploiement sur Render (offre gratuite)
+
+1. Pousser ce dépôt sur GitHub (`ezeckiel004/kandid-api`).
+2. Dans Render : **New → Blueprint**, choisir le dépôt `kandid-api`. Render lit `render.yaml`.
+3. Renseigner `DATABASE_URL` (Neon). `JWT_SECRET` est généré automatiquement.
+4. Après le déploiement, copier l'URL Render (`https://kandid-api.onrender.com`) dans la variable `NEXT_PUBLIC_API_URL` du projet Vercel `kandid`, puis redéployer le frontend.
+
+Note : l'offre gratuite Render met le service en veille après 15 minutes sans trafic ; la première requête suivante peut prendre environ 30 à 50 secondes.

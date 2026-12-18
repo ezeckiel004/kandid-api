@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: kandid-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    repo: https://github.com/ezeckiel004/kandid-api
+    branch: main
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: FRONTEND_URL
+        value: https://kandid-nine.vercel.app,https://kandid-ezeckiel004s-projects.vercel.app,http://localhost:3000
+      - key: NODE_ENV
+        value: production
