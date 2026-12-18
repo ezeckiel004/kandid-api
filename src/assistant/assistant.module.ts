@@ -8,5 +8,6 @@ import { AssistantService } from "./assistant.service";
   imports: [AuthModule, MediaModule],
   controllers: [AssistantController],
   providers: [AssistantService],
+  exports: [AssistantService],
 })
 export class AssistantModule {}
