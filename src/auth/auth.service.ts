@@ -34,6 +34,12 @@ interface ProfileRow {
   city: string;
   target_role: string;
   headline: string;
+  phone?: string;
+  skills?: string;
+  experience?: string;
+  education?: string;
+  languages?: string;
+  cv_summary?: string;
 }
 
 interface PreferencesRow {
@@ -347,7 +353,7 @@ export class AuthService {
     );
 
     const profiles = await this.db.query<ProfileRow>(
-      "select name, email, city, target_role, headline from user_profiles where user_id = $1",
+      "select name, email, city, target_role, headline, phone, skills, experience, education, languages, cv_summary from user_profiles where user_id = $1",
       [user.id],
     );
     const prefs = await this.db.query<PreferencesRow>(
@@ -365,6 +371,12 @@ export class AuthService {
         city: profile?.city ?? "",
         targetRole: profile?.target_role ?? "",
         headline: profile?.headline ?? "",
+        phone: profile?.phone ?? "",
+        skills: profile?.skills ?? "",
+        experience: profile?.experience ?? "",
+        education: profile?.education ?? "",
+        languages: profile?.languages ?? "",
+        cvSummary: profile?.cv_summary ?? "",
       },
       preferences: {
         theme: preferences?.theme ?? "light",
