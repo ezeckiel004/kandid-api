@@ -19,6 +19,15 @@ export class ChatHistoryItemDto {
   content: string;
 }
 
+export class ChatImageDto {
+  @IsIn(["image/jpeg", "image/png", "image/webp"])
+  mimeType: "image/jpeg" | "image/png" | "image/webp";
+
+  @IsString()
+  @MaxLength(7000000)
+  data: string;
+}
+
 export class AssistantChatDto {
   @IsString()
   @MinLength(1)
@@ -31,4 +40,9 @@ export class AssistantChatDto {
   @ValidateNested({ each: true })
   @Type(() => ChatHistoryItemDto)
   history?: ChatHistoryItemDto[];
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ChatImageDto)
+  image?: ChatImageDto;
 }
