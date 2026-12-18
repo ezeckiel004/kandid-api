@@ -9,6 +9,13 @@ interface SendMailInput {
   text: string;
 }
 
+interface CodeMailOptions {
+  subject: string;
+  title: string;
+  intro: string;
+  footerNote: string;
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -72,16 +79,24 @@ export class MailService {
     }
   }
 
-  async sendVerificationCode(to: string, name: string, code: string, minutes: number): Promise<void> {
+  private async sendCode(
+    to: string,
+    name: string,
+    code: string,
+    minutes: number,
+    options: CodeMailOptions,
+  ): Promise<void> {
     const safeName = escapeHtml(name);
     const safeCode = escapeHtml(code);
     const text = [
       `Bonjour ${name},`,
       "",
-      `Votre code de vérification Kandid est : ${code}`,
+      options.title,
+      "",
+      `Votre code Kandid est : ${code}`,
       "",
       `Ce code est valable ${minutes} minutes et ne peut servir qu'une seule fois.`,
-      "Si vous n'êtes pas à l'origine de cette demande, ignorez cet email.",
+      options.footerNote,
       "",
       "L'équipe Kandid",
     ].join("\n");
@@ -98,10 +113,10 @@ export class MailService {
       <tr>
         <td style="padding:28px;">
           <p style="margin:0 0 12px;font-size:15px;line-height:1.6;">Bonjour ${safeName},</p>
-          <p style="margin:0 0 20px;font-size:15px;line-height:1.6;">Voici votre code de vérification pour créer votre compte Kandid :</p>
+          <p style="margin:0 0 20px;font-size:15px;line-height:1.6;">${escapeHtml(options.intro)}</p>
           <div style="margin:0 0 20px;padding:18px 12px;text-align:center;background:#F4F6FB;border:1.5px solid #0B0F14;border-radius:14px;font-size:34px;font-weight:800;letter-spacing:10px;color:#0B1A5C;">${safeCode}</div>
           <p style="margin:0 0 10px;font-size:14px;line-height:1.6;color:#3A4250;">Ce code est valable ${minutes} minutes et ne peut servir qu'une seule fois.</p>
-          <p style="margin:0;font-size:14px;line-height:1.6;color:#3A4250;">Si vous n'êtes pas à l'origine de cette demande, ignorez cet email.</p>
+          <p style="margin:0;font-size:14px;line-height:1.6;color:#3A4250;">${escapeHtml(options.footerNote)}</p>
         </td>
       </tr>
       <tr>
@@ -116,9 +131,33 @@ export class MailService {
     await this.send({
       to,
       toName: name,
-      subject: `${code} — votre code de vérification Kandid`,
+      subject: options.subject,
       html,
       text,
+    });
+  }
+
+  async sendVerificationCode(to: string, name: string, code: string, minutes: number): Promise<void> {
+    await this.sendCode(to, name, code, minutes, {
+      subject: `${code} — votre code de vérification Kandid`,
+      title: "Voici votre code de vérification pour créer votre compte Kandid :",
+      intro: "Voici votre code de vérification pour créer votre compte Kandid :",
+      footerNote: "Si vous n'êtes pas à l'origine de cette demande, ignorez cet email.",
+    });
+  }
+
+  async sendPasswordResetCode(
+    to: string,
+    name: string,
+    code: string,
+    minutes: number,
+  ): Promise<void> {
+    await this.sendCode(to, name, code, minutes, {
+      subject: `${code} — réinitialisation de votre mot de passe Kandid`,
+      title: "Voici votre code pour réinitialiser votre mot de passe Kandid :",
+      intro: "Voici votre code pour réinitialiser votre mot de passe Kandid :",
+      footerNote:
+        "Si vous n'êtes pas à l'origine de cette demande, ignorez cet email : votre mot de passe reste inchangé.",
     });
   }
 }

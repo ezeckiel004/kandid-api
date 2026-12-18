@@ -58,6 +58,14 @@ create table if not exists email_verifications (
   expires_at timestamptz not null,
   last_sent_at timestamptz not null default now()
 );
+
+create table if not exists password_resets (
+  email text primary key,
+  code_hash text not null,
+  attempts integer not null default 0,
+  expires_at timestamptz not null,
+  last_sent_at timestamptz not null default now()
+);
 `;
 
 @Injectable()

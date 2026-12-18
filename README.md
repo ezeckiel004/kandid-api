@@ -8,6 +8,8 @@ API REST NestJS pour Kandid : comptes utilisateurs (JWT), candidatures, profil e
 - `POST /api/auth/register/code` : `{ name, email, password }` → envoie un code à 6 chiffres par email (Brevo), valable 10 minutes. Renvoi possible après 60 secondes.
 - `POST /api/auth/register` : `{ email, code }` → `{ token, user }`. Le compte n'est créé qu'avec un code valide (5 tentatives maximum).
 - `POST /api/auth/login` : `{ email, password }` → `{ token, user }`.
+- `POST /api/auth/password/reset/code` : `{ email }` → envoie un code à 6 chiffres (valable 10 minutes) si un compte existe pour cet email. Réponse identique même si l'email est inconnu.
+- `POST /api/auth/password/reset` : `{ email, code, password }` → remplace le mot de passe.
 - `GET /api/auth/me` : utilisateur, profil et préférences.
 - `GET /api/applications`, `POST /api/applications`, `PATCH /api/applications/:id`, `DELETE /api/applications/:id` (jeton Bearer requis).
 - `GET /api/profile`, `PUT /api/profile`.
@@ -23,7 +25,7 @@ API REST NestJS pour Kandid : comptes utilisateurs (JWT), candidatures, profil e
 - `BREVO_FROM_EMAIL` : adresse d'expéditeur vérifiée dans Brevo.
 - `BREVO_FROM_NAME` : nom affiché de l'expéditeur (par défaut `Kandid`).
 
-Les tables sont créées automatiquement au démarrage (`users`, `user_profiles`, `user_preferences`, `applications`, `email_verifications`). Les codes de vérification sont stockés hachés.
+Les tables sont créées automatiquement au démarrage (`users`, `user_profiles`, `user_preferences`, `applications`, `email_verifications`, `password_resets`). Les codes de vérification sont stockés hachés.
 
 ## Développement local
 

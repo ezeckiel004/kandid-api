@@ -4,6 +4,8 @@ import { CurrentUser } from "./current-user.decorator";
 import { LoginDto } from "./dto/login.dto";
 import { RegisterDto } from "./dto/register.dto";
 import { RequestCodeDto } from "./dto/request-code.dto";
+import { RequestResetCodeDto } from "./dto/request-reset-code.dto";
+import { ResetPasswordDto } from "./dto/reset-password.dto";
 import { JwtAuthGuard } from "./jwt-auth.guard";
 import type { RequestUser } from "./jwt.strategy";
 
@@ -26,6 +28,18 @@ export class AuthController {
   @HttpCode(200)
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto);
+  }
+
+  @Post("password/reset/code")
+  @HttpCode(200)
+  requestPasswordResetCode(@Body() dto: RequestResetCodeDto) {
+    return this.auth.requestPasswordResetCode(dto);
+  }
+
+  @Post("password/reset")
+  @HttpCode(200)
+  resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.auth.resetPassword(dto);
   }
 
   @Get("me")
